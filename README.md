@@ -45,12 +45,12 @@ flowchart TB
         BUS["SoC Bus and Address Decoder<br/>soc_bus.v<br/>DRAM • NN registers • Image write interface"]
         NN["Neural Network Accelerator<br/>nn_accelerator.v<br/>FSM • Memories • Shared MAC • ReLU • Argmax"]
 
-        IMEM -->|Instruction data [31:0]| CPU
-        CPU -->|Instruction address [31:0]| IMEM
+        IMEM -->|"Instruction data [31:0]"| CPU
+        CPU -->|"Instruction address [31:0]"| IMEM
         CPU -->|Load/store request: addr, wdata, we, re, funct3| BUS
-        BUS -->|Read data [63:0]| CPU
+        BUS -->|"Read data [63:0]"| CPU
         BUS -->|Start + image write signals| NN
-        NN -->|Done + result [3:0]| BUS
+        NN -->|"Done + result [3:0]"| BUS
     end
 
     CLK --> CPU
@@ -60,7 +60,7 @@ flowchart TB
     RST --> BUS
     RST --> NN
     NN -->|done| DONE["nn_done_led"]
-    NN -->|class [3:0]| RESULT["nn_result_led[3:0]"]
+    NN -->|"class [3:0]"| RESULT["nn_result_led[3:0]"]
 ```
 
 **How to read the diagram**
@@ -74,7 +74,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    PC["Program Counter<br/>64-bit"] -->|PC[31:0]| ROM["Instruction ROM"]
+    PC["Program Counter<br/>64-bit"] -->|"PC[31:0]"| ROM["Instruction ROM"]
     ROM -->|32-bit instruction| DEC["Instruction decode<br/>opcode • rd • rs1 • rs2<br/>funct3 • immediate fields"]
     DEC --> RF["Register File<br/>32 × 64-bit<br/>2 read ports / 1 write port"]
     RF -->|rs1_data| ALU["64-bit ALU"]
@@ -112,18 +112,18 @@ flowchart TB
     FSM -->|read indices / control| IMG
     FSM -->|read indices / control| W1
     FSM -->|read index| B1
-    IMG -->|pixel x[i]| MAC["Shared MAC unit<br/>signed 8-bit × signed 8-bit<br/>32-bit accumulator"]
-    W1 -->|weight w1[h,i]| MAC
+    IMG -->|"pixel x[i]"| MAC["Shared MAC unit<br/>signed 8-bit × signed 8-bit<br/>32-bit accumulator"]
+    W1 -->|"weight w1[h,i]"| MAC
     MAC -->|accumulator| HADD["Add hidden bias<br/>shift right by 8<br/>ReLU + clamp to 0…127"]
     B1 --> HADD
-    HADD -->|activation a[h]| H
+    HADD -->|"activation a[h]"| H
 
     FSM -->|output-layer indices| H
-    H -->|activation a[j]| MAC2["Shared MAC unit<br/>(reused for output layer)"]
-    W2 -->|weight w2[o,j]| MAC2
+    H -->|"activation a[j]"| MAC2["Shared MAC unit<br/>(reused for output layer)"]
+    W2 -->|"weight w2[o,j]"| MAC2
     MAC2 -->|accumulator| OADD["Add output bias"]
     B2 --> OADD
-    OADD -->|score y[o]| SCORE
+    OADD -->|"score y[o]"| SCORE
     FSM -->|scan scores| ARG["Argmax<br/>select highest score index"]
     SCORE --> ARG
     ARG -->|4-bit class result| RESULT["result[3:0]<br/>done"]
@@ -245,28 +245,24 @@ flowchart TD
 
 For hidden neuron `h`, the intended accumulation is:
 
-\[
+$$
 S_h = b^{(1)}_h + \sum_{i=0}^{783} x_i w^{(1)}_{h,i}
-\]
-
+$$
 The hidden activation is formed by shifting the sum right by eight bits and applying a ReLU-style zero floor and positive saturation to 127:
 
-\[
+$$
 a_h = \operatorname{clip}_{[0,127]}(S_h \;\text{arithmetic-shift-right}\; 8)
-\]
-
+$$
 For output class `o`:
 
-\[
+$$
 y_o = b^{(2)}_o + \sum_{j=0}^{15} a_j w^{(2)}_{o,j}
-\]
-
+$$
 The result is the index of the greatest output score:
 
-\[
+$$
 \text{class} = \operatorname{argmax}_{o \in [0,9]} y_o
-\]
-
+$$
 These equations describe the intended datapath in the RTL. Actual predictions require valid, trained weights and biases to be loaded into the accelerator memories.
 
 ## Memory map
